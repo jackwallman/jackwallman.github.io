@@ -663,7 +663,7 @@ function onCellPress(e){
 const WHEEL_DEAD=26;   // hub radius (viewBox units): no selection inside it
 const WHEEL_REACH=125; // past this the pointer is "off the wheel"
 let wheelGeo=null,hotNum=0,dialPress=false,dialOpenedAt=0;
-let pressX=0,pressY=0,dialDragged=false;
+let pressX=0,pressY=0,dialDragged=false,tapEndAt=-1e9;
 const DRAG_MIN=12; // px of movement before a press counts as a drag
 
 function buildWheel(){
@@ -711,12 +711,12 @@ function buildWheel(){
     const b=document.createElement('button');
     b.type='button';b.className='dial-num';b.textContent=n;b.setAttribute('aria-label','Place '+n);
     b.style.left=(50+Math.sin(a)*40)+'%';b.style.top=(50-Math.cos(a)*40)+'%';
-    b.addEventListener('click',e=>{e.stopPropagation();place(n);});
+    b.addEventListener('click',e=>{e.stopPropagation();if(isOpeningTap(e))return;place(n);});
     spin.appendChild(b);
   }
   const ov=document.getElementById('dial-overlay');
   ov.addEventListener('click',e=>{
-    if(!dialCell)return;
+    if(!dialCell||isOpeningTap(e))return;
     const n=wedgeAt(e.clientX,e.clientY);
     if(n)place(n);
     else if(performance.now()-dialOpenedAt>300)closeDial(); // ignore the tap that opened it
@@ -731,11 +731,17 @@ function buildWheel(){
   });
   document.addEventListener('pointerup',e=>{
     if(!dialPress)return;dialPress=false;
-    if(!dialCell||!dialDragged)return; // a plain tap just leaves the wheel open
+    if(!dialCell)return;
+    if(!dialDragged){tapEndAt=performance.now();return;} // a plain tap just leaves the wheel open
     const n=wedgeAt(e.clientX,e.clientY);
     if(n)place(n);
   });
   document.addEventListener('pointercancel',()=>{dialPress=false;});
+}
+// On touch screens the tap that opens the wheel is followed by a click at the same
+// spot, which now lands on the wheel (nudged inward near the screen edge) — skip it.
+function isOpeningTap(e){
+  return performance.now()-tapEndAt<600&&Math.hypot(e.clientX-pressX,e.clientY-pressY)<DRAG_MIN*2;
 }
 function wedgeAt(px,py){
   if(!wheelGeo)return 0;
