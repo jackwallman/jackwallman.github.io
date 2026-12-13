@@ -648,6 +648,9 @@ function onCellPress(e){
   const rect=this.getBoundingClientRect();
   openDial(rect.left+rect.width/2,rect.top+rect.height/2,r,c);
   dialPress=true; // press-drag-release onto a wedge places straight away
+  // …but only once the finger has actually dragged. Near the screen edge the
+  // wheel is nudged inward, so a plain tap lands off-centre on a wedge.
+  pressX=e.clientX;pressY=e.clientY;dialDragged=false;
 }
 
 // ═══════════════════════════════════════
@@ -660,6 +663,8 @@ function onCellPress(e){
 const WHEEL_DEAD=26;   // hub radius (viewBox units): no selection inside it
 const WHEEL_REACH=125; // past this the pointer is "off the wheel"
 let wheelGeo=null,hotNum=0,dialPress=false,dialOpenedAt=0;
+let pressX=0,pressY=0,dialDragged=false;
+const DRAG_MIN=12; // px of movement before a press counts as a drag
 
 function buildWheel(){
   const spin=document.getElementById('wheel-spin');
@@ -716,10 +721,17 @@ function buildWheel(){
     if(n)place(n);
     else if(performance.now()-dialOpenedAt>300)closeDial(); // ignore the tap that opened it
   });
-  document.addEventListener('pointermove',e=>{if(dialCell)setHot(wedgeAt(e.clientX,e.clientY));});
+  document.addEventListener('pointermove',e=>{
+    if(!dialCell)return;
+    if(dialPress&&!dialDragged){
+      if(Math.hypot(e.clientX-pressX,e.clientY-pressY)<DRAG_MIN)return;
+      dialDragged=true;
+    }
+    setHot(wedgeAt(e.clientX,e.clientY));
+  });
   document.addEventListener('pointerup',e=>{
     if(!dialPress)return;dialPress=false;
-    if(!dialCell)return;
+    if(!dialCell||!dialDragged)return; // a plain tap just leaves the wheel open
     const n=wedgeAt(e.clientX,e.clientY);
     if(n)place(n);
   });
